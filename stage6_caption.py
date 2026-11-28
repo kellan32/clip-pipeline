@@ -37,16 +37,31 @@ def load_audio(clip):
     return np.frombuffer(raw, np.int16).astype(np.float32) / 32768.0
 
 
-def transcribe(clip, cache, cfg, model_box):
-    """Word-level transcript of one clip (cached so re-runs are quick)."""
+def vocab_prompt(cfg, streamer, title):
+    """A short hint for Whisper: who is streaming and words it tends to mishear
+    ("stream" as "string", streamer names). Spelled the way the captions should be."""
+    words = ", ".join(cfg.get("caption_vocab") or [])
+    parts = [f"Twitch/Kick stream by {streamer}." if streamer else "Twitch/Kick stream.", words + "."]
+    if title:
+        parts.append(title + ".")
+    return " ".join(p for p in parts if p.strip(". "))
+
+
+def transcribe(clip, cache, cfg, model_box, prompt=""):
+    """Word-level transcript of one clip (cached so re-runs are quick; redone if the hint changes)."""
     if cache.exists() and cache.stat().st_mtime >= clip.stat().st_mtime:
-        return load_json(cache)
+        cached = load_json(cache)
+        if isinstance(cached, dict) and cached.get("prompt") == prompt:
+            return cached["words"]
     if not model_box:
         from faster_whisper import WhisperModel
         print(f"  Loading Whisper '{cfg['whisper_model']}' model...")
         model_box.append(WhisperModel(cfg["whisper_model"], device="cpu", compute_type="int8"))
+    # condition_on_previous_text=False stops Whisper skipping whole stretches of noisy IRL audio
+    # (it once dropped 28 s of a parking-lot clip); the prompt fixes names and "stream"/"string".
     segments, _ = model_box[0].transcribe(load_audio(clip), language=cfg.get("whisper_language"),
-                                          word_timestamps=True)
+                                          word_timestamps=True, condition_on_previous_text=False,
+                                          initial_prompt=prompt or None)
     words = []
     for s in segments:
         for w in s.words or []:
@@ -57,7 +72,7 @@ def transcribe(clip, cache, cfg, model_box):
             elif w.word.strip():
                 words.append({"start": round(w.start, 2), "end": round(w.end, 2),
                               "word": w.word.strip()})
-    save_json(cache, words)
+    save_json(cache, {"prompt": prompt, "words": words})
     return words
 
 
@@ -189,9 +204,13 @@ def main():
         titles[clips[0].stem] = title_arg
         save_json(titles_file, titles)
 
+    info_file = ROOT / cfg["work_folder"] / vod_id / "info.json"
+    info = load_json(info_file) if info_file.exists() else {}
+    streamer = info.get("channel") or info.get("uploader_id") or info.get("uploader") or ""
     model_box, made, missing = [], [], []
     for clip in clips:
-        words = transcribe(clip, ready / ".words" / f"{clip.stem}.json", cfg, model_box)
+        prompt = vocab_prompt(cfg, streamer, titles.get(clip.stem))
+        words = transcribe(clip, ready / ".words" / f"{clip.stem}.json", cfg, model_box, prompt)
         if show:
             print(f"\n== {clip.stem}  (title: {titles.get(clip.stem, 'none yet')})")
             print("   " + " ".join(w["word"] for w in words))

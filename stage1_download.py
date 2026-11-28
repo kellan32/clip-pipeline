@@ -37,7 +37,7 @@ def download_video(url, folder, cfg):
         info = ydl.extract_info(url, download=True)
         info = ydl.sanitize_info(info)
     save_json(info_path, {k: info.get(k) for k in (
-        "id", "title", "channel", "channel_id", "timestamp", "duration", "webpage_url", "extractor")})
+        "id", "title", "channel", "channel_id", "uploader", "uploader_id", "timestamp", "duration", "webpage_url", "extractor")})
     return load_json(info_path)
 
 
