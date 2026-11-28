@@ -51,7 +51,7 @@ def check_twitch(login):
     user = r.json()["data"]["user"]
     if user is None:
         raise ValueError(f"no Twitch user called {login}")
-    edges = user["videos"]["edges"]
+    edges = (user.get("videos") or {}).get("edges") or []
     if user["stream"]:
         started = datetime.fromisoformat(user["stream"]["createdAt"].replace("Z", "+00:00"))
         return "LIVE", f"live for {hours_ago(started):.1f}h", None
@@ -63,7 +63,7 @@ def check_twitch(login):
     start = datetime.fromisoformat(v["createdAt"].replace("Z", "+00:00"))
     ended = hours_ago(start) - v["lengthSeconds"] / 3600
     # Clips viewers made of this stream: the best early sign of how well it will clip.
-    clips = [e["node"]["viewCount"] for e in user["clips"]["edges"]
+    clips = [e["node"]["viewCount"] for e in (user.get("clips") or {}).get("edges") or []
              if (e["node"].get("video") or {}).get("id") == v["id"]]
     stats = {"clips": len(clips), "clip_views": sum(clips), "vod_views": v.get("viewCount") or 0,
              "hours": v["lengthSeconds"] / 3600}
