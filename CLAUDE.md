@@ -49,8 +49,9 @@ ffmpeg must be installed. No ANTHROPIC_API_KEY is needed: Claude (you) does the 
 ## Auto-run when a stream ends (`watch.py`)
 Streamers to watch are in config.yaml `watch_streamers` (`twitch:name` / `kick:name`). An hourly scheduled task
 wakes this session and runs `python3 watch.py`:
-- `LIVE` / `NOTHING` / `ERROR` lines: nothing to do; end the turn quietly (no message, no push) unless an ERROR
-  repeats, then tell the user once.
+- `LIVE` / `NOTHING` / `ERROR` lines: nothing to do. Say NOTHING to the user (no "hourly check found nothing"
+  message, no push): the user only wants to hear about a stream once it has ended. Only if an ERROR repeats
+  for several hours, tell them once.
 - `READY <link>`: run `python3 watch.py --done <link>` first (so the next check doesn't start it twice), send a
   push that clipping has started (unless quiet hours, see below), then do the full workflow above for that link: progress DINGs, 5–10 clips,
   hooks, suggested titles, and captioned versions (stage 6) alongside the raw clips.
