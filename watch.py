@@ -4,8 +4,8 @@ Streamers to watch are listed in config.yaml under watch_streamers, e.g.
   watch_streamers: [twitch:stableronaldo, kick:xqc]
 
 Usage:
-  python3 watch.py                 check everyone; prints one line per streamer
-  python3 watch.py --done <link>   mark a VOD as handled so it isn't picked up again
+  python3 watch.py                 check everyone; prints one line per streamer, then a decision
+  python3 watch.py --done <link> [<link> ...]   mark VODs as handled so they aren't picked up again
   python3 watch.py --quiet         prints QUIET during the user's sleep hours (no push notifications
                                    then), otherwise AWAKE. Set by quiet_hours / timezone in config.yaml.
 
@@ -14,6 +14,13 @@ Each line starts with one of:
   LIVE               still streaming (the VOD isn't finished yet)
   NOTHING            nothing new
   ERROR              couldn't check (network, unknown streamer...)
+With watch_pick_one: true, only ONE of the finished streams is offered, the one most likely to make
+good TikTok clips (scored from the clips viewers made of it in the last day and their views, then
+the VOD's view count). The last line is then one of:
+  PICK <vod link> | <why>   offer this one (then mark ALL the READY links handled with --done)
+  WAIT <why>                another watched streamer is still live; compare once they finish
+                            (waits at most watch_wait_hours after the first stream ended)
+
 A stream that ended more than watch_max_age_hours ago is never READY, so an old VOD isn't
 picked up by mistake (for example if the list of handled VODs was lost).
 """
@@ -36,7 +43,8 @@ def hours_ago(dt):
 
 def check_twitch(login):
     q = ('query($l:String!){user(login:$l){stream{id createdAt}'
-         'videos(first:1,type:ARCHIVE,sort:TIME){edges{node{id createdAt lengthSeconds status}}}}}')
+         'videos(first:1,type:ARCHIVE,sort:TIME){edges{node{id createdAt lengthSeconds status viewCount}}}'
+         'clips(first:100,criteria:{period:LAST_DAY,sort:VIEWS_DESC}){edges{node{viewCount video{id}}}}}}')
     r = requests.post(TWITCH_GQL, json={"query": q, "variables": {"l": login}}, timeout=20,
                       headers={**HEADERS, "Client-ID": TWITCH_CLIENT_ID})
     r.raise_for_status()
@@ -54,8 +62,13 @@ def check_twitch(login):
         return "LIVE", "stream just ended, VOD still finishing", None
     start = datetime.fromisoformat(v["createdAt"].replace("Z", "+00:00"))
     ended = hours_ago(start) - v["lengthSeconds"] / 3600
+    # Clips viewers made of this stream: the best early sign of how well it will clip.
+    clips = [e["node"]["viewCount"] for e in user["clips"]["edges"]
+             if (e["node"].get("video") or {}).get("id") == v["id"]]
+    stats = {"clips": len(clips), "clip_views": sum(clips), "vod_views": v.get("viewCount") or 0,
+             "hours": v["lengthSeconds"] / 3600}
     return "VOD", f"{v['lengthSeconds'] / 3600:.1f}h stream, ended {ended:.1f}h ago", \
-        (f"https://www.twitch.tv/videos/{v['id']}", ended)
+        (f"https://www.twitch.tv/videos/{v['id']}", ended, stats)
 
 
 def check_kick(slug):
@@ -75,8 +88,16 @@ def check_kick(slug):
     start = datetime.fromisoformat(v["start_time"]).replace(tzinfo=timezone.utc)
     length = v["duration"] / 1000 / 3600
     ended = hours_ago(start) - length
+    stats = {"clips": 0, "clip_views": 0, "vod_views": v.get("views") or 0, "hours": length}
     return "VOD", f"{length:.1f}h stream, ended {ended:.1f}h ago", \
-        (f"https://kick.com/{slug}/videos/{v['video']['uuid']}", ended)
+        (f"https://kick.com/{slug}/videos/{v['video']['uuid']}", ended, stats)
+
+
+def clip_score(st):
+    """Rough 'will this clip well' score: viewer clip views count most, then VOD views."""
+    import math
+    return (3 * math.log10(1 + st["clip_views"]) + math.log10(1 + st["clips"])
+            + math.log10(1 + st["vod_views"]))
 
 
 def is_quiet(cfg):
@@ -96,16 +117,17 @@ def main():
         return
     state = load_json(STATE) if STATE.exists() else {"done": []}
     if "--done" in sys.argv:
-        link = sys.argv[sys.argv.index("--done") + 1]
-        if link not in state["done"]:
-            state["done"].append(link)
+        for link in sys.argv[sys.argv.index("--done") + 1:]:
+            if link not in state["done"]:
+                state["done"].append(link)
+            print(f"Marked as handled: {link}")
         STATE.parent.mkdir(exist_ok=True)
         save_json(STATE, state)
-        print(f"Marked as handled: {link}")
         return
 
     cfg = load_config()
     max_age = cfg.get("watch_max_age_hours", 12)
+    ready, live = [], []
     for entry in cfg.get("watch_streamers") or []:
         site, _, name = entry.partition(":")
         try:
@@ -115,12 +137,31 @@ def main():
             continue
         if status != "VOD":
             print(f"{status:8} {entry}: {note}")
+            if status == "LIVE":
+                live.append(entry)
         elif vod[0] in state["done"]:
             print(f"NOTHING  {entry}: latest VOD already clipped ({note})")
         elif vod[1] > max_age:
             print(f"NOTHING  {entry}: latest VOD is too old to auto-clip ({note})")
         else:
-            print(f"READY    {vod[0]}  {entry}: {note}")
+            st = vod[2]
+            print(f"READY    {vod[0]}  {entry}: {note}, {st['clips']} viewer clips with "
+                  f"{st['clip_views']:,} views, VOD {st['vod_views']:,} views")
+            ready.append((entry, vod))
+
+    if not ready or not cfg.get("watch_pick_one", False):
+        return
+    first_ended = max(v[1] for _, v in ready)          # hours since the earliest one ended
+    wait = cfg.get("watch_wait_hours", 3)
+    if live and first_ended < wait:
+        print(f"WAIT {', '.join(live)} still live; comparing once they finish "
+              f"(at most {wait - first_ended:.1f}h more)")
+        return
+    entry, vod = max(ready, key=lambda r: clip_score(r[1][2]))
+    others = [f"{e} ({v[2]['clip_views']:,} clip views)" for e, v in ready if e != entry]
+    why = f"{entry}: {vod[2]['clip_views']:,} viewer clip views, {vod[2]['clips']} clips, " \
+          f"VOD {vod[2]['vod_views']:,} views"
+    print(f"PICK {vod[0]} | {why}" + (f"; beats {', '.join(others)}" if others else ""))
 
 
 if __name__ == "__main__":

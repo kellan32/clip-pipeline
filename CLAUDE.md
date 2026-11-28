@@ -47,16 +47,19 @@ ffmpeg must be installed. No ANTHROPIC_API_KEY is needed: Claude (you) does the 
 7. Send the clips to the user as files, with a short table: time in stream, what happens, hook ideas.
 
 ## Auto-run when a stream ends (`watch.py`)
-Streamers to watch are in config.yaml `watch_streamers` (`twitch:name` / `kick:name`). An hourly scheduled task
-wakes this session and runs `python3 watch.py`:
-- `LIVE` / `NOTHING` / `ERROR` lines: nothing to do. Say NOTHING to the user (no "hourly check found nothing"
-  message, no push): the user only wants to hear about a stream once it has ended. Only if an ERROR repeats
-  for several hours, tell them once.
-- `READY <link>`: run `python3 watch.py --done <link>` first (so the next check doesn't start it twice), send a
-  push that clipping has started (unless quiet hours, see below), then do the full workflow above for that link: progress DINGs, 5–10 clips,
-  hooks, suggested titles, and captioned versions (stage 6) alongside the raw clips.
+Streamers to watch are in config.yaml `watch_streamers` (`twitch:name` / `kick:name`); currently StableRonaldo,
+Lacy and JasonTheWeen. An hourly scheduled task wakes this session and runs `python3 watch.py`.
+The user wants **ask first** and **only one stream out of the watched ones** (`watch_ask_first`, `watch_pick_one`):
+- No `PICK` line (only LIVE / NOTHING / ERROR / WAIT): say NOTHING to the user (no "hourly check found nothing"
+  message, no push). Only if an ERROR repeats for several hours, tell them once.
+- `PICK <link> | <why>`: the stream most likely to make good TikTok clips (most viewer-clip views, then VOD views).
+  Run `python3 watch.py --done` with EVERY `READY` link from that run (the pick and the skipped ones), then
+  ask the user in one short message: who streamed, how long, why this one beat the others, "want clips?".
+  Push it unless quiet hours. Do NOT start until they say yes. On yes, run the full workflow above for that link:
+  progress DINGs, 5–10 clips, hooks, suggested titles, and captioned versions (stage 6) alongside the raw clips.
+  If they say no or pick a different one of the skipped streams, do that instead.
   If the session's container was replaced, reinstall first (`pip install -q -r requirements.txt`).
-To stop: remove the streamer from `watch_streamers`, or ask Claude to turn off the scheduled task.
+To stop: remove streamers from `watch_streamers`, or ask Claude to turn off the scheduled task.
 
 ## Progress updates
 Track overall progress (video 5%, chat 40%, transcription 35%, finding moments 12%, cutting clips 8%).
