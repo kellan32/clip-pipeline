@@ -88,6 +88,8 @@ caption_vocab:             # words Whisper should spell right in captions (it he
   - Lacy
   - JasonTheWeen
   - Kai Cenat
+  - Temu
+  - Drew
 
 # --- Stage 6: voice colours in captions ---
 speaker_colors: true       # main voice white, anyone else green, ONLY when it's easy to tell them apart
