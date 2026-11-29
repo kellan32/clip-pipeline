@@ -45,10 +45,17 @@ def check_twitch(login):
     q = ('query($l:String!){user(login:$l){stream{id createdAt}'
          'videos(first:1,type:ARCHIVE,sort:TIME){edges{node{id createdAt lengthSeconds status viewCount}}}'
          'clips(first:100,criteria:{period:LAST_DAY,sort:VIEWS_DESC}){edges{node{viewCount video{id}}}}}}')
-    r = requests.post(TWITCH_GQL, json={"query": q, "variables": {"l": login}}, timeout=20,
-                      headers={**HEADERS, "Client-ID": TWITCH_CLIENT_ID})
-    r.raise_for_status()
-    user = r.json()["data"]["user"]
+    import time
+    for attempt in range(3):
+        r = requests.post(TWITCH_GQL, json={"query": q, "variables": {"l": login}}, timeout=20,
+                          headers={**HEADERS, "Client-ID": TWITCH_CLIENT_ID})
+        r.raise_for_status()
+        user = r.json()["data"]["user"]
+        # Twitch sometimes leaves out the clips list for a moment; that would score the
+        # stream as having zero viewer clips, so ask again.
+        if user is None or user.get("clips") is not None:
+            break
+        time.sleep(3)
     if user is None:
         raise ValueError(f"no Twitch user called {login}")
     edges = (user.get("videos") or {}).get("edges") or []
