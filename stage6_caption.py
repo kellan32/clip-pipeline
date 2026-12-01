@@ -59,19 +59,32 @@ def transcribe(clip, cache, cfg, model_box, prompt=""):
         model_box.append(WhisperModel(cfg["whisper_model"], device="cpu", compute_type="int8"))
     # condition_on_previous_text=False stops Whisper skipping whole stretches of noisy IRL audio
     # (it once dropped 28 s of a parking-lot clip); the prompt fixes names and "stream"/"string".
-    segments, _ = model_box[0].transcribe(load_audio(clip), language=cfg.get("whisper_language"),
-                                          word_timestamps=True, condition_on_previous_text=False,
-                                          initial_prompt=prompt or None)
-    words = []
-    for s in segments:
-        for w in s.words or []:
-            # Whisper splits things like "$2,000" or "y'all" into pieces with no space before them.
-            if words and w.word.strip() and not w.word.startswith(" "):
-                words[-1]["word"] += w.word.strip()
-                words[-1]["end"] = round(w.end, 2)
-            elif w.word.strip():
-                words.append({"start": round(w.start, 2), "end": round(w.end, 2),
-                              "word": w.word.strip()})
+    audio = load_audio(clip)
+
+    def run(hint):
+        segments, _ = model_box[0].transcribe(audio, language=cfg.get("whisper_language"),
+                                              word_timestamps=True, condition_on_previous_text=False,
+                                              initial_prompt=hint or None)
+        out = []
+        for s in segments:
+            for w in s.words or []:
+                # Whisper splits things like "$2,000" or "y'all" into pieces with no space before them.
+                if out and w.word.strip() and not w.word.startswith(" "):
+                    out[-1]["word"] += w.word.strip()
+                    out[-1]["end"] = round(w.end, 2)
+                elif w.word.strip():
+                    out.append({"start": round(w.start, 2), "end": round(w.end, 2),
+                                "word": w.word.strip()})
+        return out
+
+    words = run(prompt)
+    # The hint occasionally makes Whisper return almost nothing (it once gave 0 words for a
+    # 43 s rant). If that happens, try again without it and keep whichever caught more speech.
+    seconds = len(audio) / 16000
+    if prompt and len(words) < seconds / 4:
+        plain = run("")
+        if len(plain) > len(words):
+            words = plain
     save_json(cache, {"prompt": prompt, "words": words})
     return words
 
