@@ -78,12 +78,12 @@ def transcribe(clip, cache, cfg, model_box, prompt=""):
         return out
 
     words = run(prompt)
-    # The hint occasionally makes Whisper return almost nothing (it once gave 0 words for a
-    # 43 s rant). If that happens, try again without it and keep whichever caught more speech.
-    seconds = len(audio) / 16000
-    if prompt and len(words) < seconds / 4:
+    # The hint sometimes makes Whisper skip speech (0 words for a 43 s rant; the first 24 s of
+    # another clip). So also transcribe without it, and keep the hinted version (better
+    # spelling) only when it caught at least 90% as many words.
+    if prompt:
         plain = run("")
-        if len(plain) > len(words):
+        if len(words) < 0.9 * len(plain):
             words = plain
     save_json(cache, {"prompt": prompt, "words": words})
     return words
