@@ -61,10 +61,18 @@ def transcribe(clip, cache, cfg, model_box, prompt=""):
     # (it once dropped 28 s of a parking-lot clip); the prompt fixes names and "stream"/"string".
     audio = load_audio(clip)
 
-    def run(hint):
+    def run(hint, vad=False):
         segments, _ = model_box[0].transcribe(audio, language=cfg.get("whisper_language"),
                                               word_timestamps=True, condition_on_previous_text=False,
-                                              initial_prompt=hint or None)
+                                              initial_prompt=hint or None, vad_filter=vad)
+        try:
+            segments = list(segments)
+        except IndexError:
+            # faster-whisper's word aligner crashes on an empty segment (seen on a clip that is
+            # mostly music); skipping the non-speech parts with its VAD avoids that.
+            if vad:
+                raise
+            return run(hint, vad=True)
         out = []
         for s in segments:
             for w in s.words or []:
