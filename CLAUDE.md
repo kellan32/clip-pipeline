@@ -19,32 +19,40 @@ ffmpeg must be installed. No ANTHROPIC_API_KEY is needed: Claude (you) does the 
    activity, hype words, "clip it"/"viral" messages (`clip_phrases` in config.yaml), and on Twitch the clips viewers
    made of the stream (stage 1 saves them to `viewer_clips.json` with view counts; more views = bigger bonus).
 4. **Stage 4: score the moments yourself (no API).** For each spike, read the transcript from 60 s before to
-   30 s after, plus a sample of chat, and judge it by the rules in `prompt.txt`. Write
-   `work/<id>/analysis.json` in the same format stage4_analyze.py produces (keyed by spike time as a string:
-   clippable, score, start_seconds, end_seconds, reason, hook_text, caption, spike_time). Check the cut points
-   against transcript word timings so clips start just before the setup and end just after the payoff.
-   When a spike has `viewer_clips`, that's where viewers saw the moment: make sure the cut covers the viewer
-   clip's range (start → start+duration), and treat high view counts as strong evidence the moment works.
-   Score down bits built on ethnic stereotypes or sexual jokes (they get flagged on TikTok).
-   If the user wants more clips, look at spikes beyond the top 15.
-5. **Stage 5:** the user's preference is **raw 9:16 clips with no captions or hook burned in**, plus 2–3 hook
-   ideas per clip written in chat. Hooks are clipper-style: plain, lowercase-ish captions that name who and say what happens
-   (e.g. "jasontheween reacts to woes hair transplant", "lacy tells chat to stop glazing him"), not clickbait titles. Cut with:
-   `ffmpeg -ss START -i work/<id>/video.mp4 -t LEN -vf "crop=ih*9/16:ih,scale=1080:1920,setsar=1" -c:v libx264 -preset veryfast -crf 20 -c:a aac -b:a 160k -movflags +faststart output/<id>/no_text/clip_NN_name.mp4`
-   (`python3 stage5_render.py <id>` makes the captioned versions if they ask for those.)
-   Grab a frame from each clip and look at it to check the people are in frame; if they're cut off, offer
-   `crop_mode: blur` or a shifted crop.
-6. **Stage 6: captions + title** (`stage6_caption.py`), run after the clips are cut. It transcribes each clip
-   in `output/<id>/no_text/` with faster-whisper (word timings), burns in word-by-word captions (bold white,
-   black outline, 2–3 words at a time, near the bottom of the frame (`caption_position` in config.yaml); Whisper gets a hint prompt (streamer name, clip title, `caption_vocab` in config.yaml) so names and "stream" are spelled right, and condition_on_previous_text is off so noisy IRL audio isn't skipped; curse words get one vowel starred like TV, e.g. F*CK, SH*T, slurs get every vowel starred; `censor_curses` in config.yaml) and a title bar at the top for the whole clip. Voice colours (`speakers.py`, `speaker_colors` in config.yaml): main voice white, anyone else green, but only when the voices are easy to tell apart; otherwise the clip stays all white. `--speakers` shows which clips get colours and why. Tell the user which clips got colours.
-   and saves to `output/<id>/ready/` (raw clips are kept). Titles live in `output/<id>/titles.json`
-   (`{"clip_01_name": "title"}`). For each clip, ask the user for a title or suggest one from the transcript
-   (`python3 stage6_caption.py <id> --transcripts` prints each clip's words). Title style: name WHO and WHAT
-   happened, plainly: "[STREAMER] [does specific thing] [where/with who]", e.g.
-   "TBANKS breaks art in Jason The Ween's rental". No clickbait ("he didn't expect this", "you'll never guess").
-   Then run `python3 stage6_caption.py <id>` (or one clip: `... <id> clip_01_name --title "..."`).
-   Only do this for clips the user wants captioned; don't redo clips already delivered unless asked.
-7. Send the clips to the user as files, with a short table: time in stream, what happens, hook ideas.
+   30 s after, plus a sample of chat, and judge it by the rules in `prompt.txt` (mostly: how strong is the PEAK).
+   Each spike in spikes.json has `audio_peak` (loudest half-second just before the chat spike: yelling, laughing,
+   a crash) — usually the real peak, since chat reacts late. Write `work/<id>/analysis.json` keyed by spike time
+   as a string, with: clippable, score, peak_seconds, start_seconds (1-3 s BEFORE the peak, not at the setup:
+   if it needs context, the hook carries it), end_seconds (just after the payoff), cut_out ([[from,to]] stretches
+   of reading chat / AFK to drop, or []), name (short file slug), reason, hook_text (≤8 words, who + what, e.g.
+   "Jason rages at his Valorant teammate"), title ("[Full streamer name] [what happened] [where/with whom]",
+   e.g. "Stable Ronaldo argues with Best Buy employee over a speaker"; full names: Stable Ronaldo, Jason The Ween,
+   Lacy), question (one short comment bait: "Who was wrong here?"), hashtags (3-4: streamer, other people,
+   game/event; never fyp/viral/clips/ai), storyline (same label for clips of one story → Pt. 1, Pt. 2), optional
+   crop ("blur" when center crop cuts people off — Jason's IRL/facecam streams need blur), spike_time.
+   Check cut points against transcript word timings (the transcript can be offset from the video on some VODs:
+   check a cut clip's words). When a spike has `viewer_clips`, that's where viewers saw the moment: treat high
+   view counts as strong evidence. Score down bits built on ethnic stereotypes or sexual jokes (flagged on TikTok).
+   No clickbait ("you won't believe", "wait for it"). If there aren't 3 good moments, look beyond the top 15.
+5. **Stage 5: cut** with `python3 stage5_cut.py <id>` (`--plan` to preview, `--force` to redo, `--review` to
+   reprint the list). It takes the best 3-5 clips (`clips_per_stream`), ranked by score, in posting order (parts
+   of one storyline together, oldest first, "Pt. N" added to the title), starts each 1-3 s before the peak,
+   jump-cuts dead air (pauses over `dead_air_seconds` 0.7 s with no words and nothing loud; the lead-in before
+   the peak is never cut; lone Whisper "thank you"s are ignored), caps length at 45 s (target 20-40), makes it
+   9:16 and saves `output/<id>/no_text/clip_NN_name.mp4` + `.json`/`.txt` (hook, title, caption = title +
+   question, hashtags, flags) and `output/<id>/review.txt`. It flags: over 40 s, trimmed to 45 s, no speech or
+   action in the first 2 s, hook over 8 words, fewer than 3 hashtags, no full streamer name, clickbait words.
+   Look at the frames it saves in `work/<id>/frames/`: if people are cut off, set `"crop": "blur"` on that clip
+   and rerun with `--force`. (`stage5_render.py` is the old all-in-one renderer, kept for reference.)
+6. **Stage 6: captions + hook** (`python3 stage6_caption.py <id>`). It transcribes each clip in
+   `output/<id>/no_text/` with faster-whisper (word timings), burns in word-by-word captions (bold white,
+   black outline, 2–3 words at a time, near the bottom (`caption_position` in config.yaml); Whisper gets a hint prompt (streamer name, clip title, `caption_vocab` in config.yaml) so names and "stream" are spelled right, and condition_on_previous_text is off so noisy IRL audio isn't skipped; curse words get one vowel starred like TV, e.g. F*CK, SH*T, slurs get every vowel starred; `censor_curses` in config.yaml) and the **hook at the top from frame 1 for 3 s** (`hook_seconds`), then nothing at the top (user's choice; `title_bar: true` brings back the old whole-clip title bar after the hook). Voice colours (`speakers.py`, `speaker_colors` in config.yaml): main voice white, anyone else green, but only when the voices are easy to tell apart; otherwise the clip stays all white. `--speakers` shows which clips get colours and why. Tell the user which clips got colours.
+   Saves to `output/<id>/ready/` with each clip's `.json`/`.txt` copied next to it (raw clips are kept).
+   The hook comes from the clip's `.json`; change one with `... <id> clip_01_name --hook "..."`. Old clips
+   without a `.json` use `titles.json` as the hook. `--transcripts` prints each clip's words.
+   Don't redo clips already delivered unless asked.
+7. Send the clips (ready versions) to the user as files, in posting order, with the review list: for each clip
+   its length, hook, title, caption and hashtags, plus every flag (over 40 s, weak first 2 s, ...).
 
 ## Auto-run when a stream ends (`watch.py`)
 Streamers to watch are in config.yaml `watch_streamers` (`twitch:name` / `kick:name`); currently StableRonaldo,
@@ -56,7 +64,7 @@ The user wants **ask first** and **only one stream out of the watched ones** (`w
   Run `python3 watch.py --done` with EVERY `READY` link from that run (the pick and the skipped ones), then
   ask the user in one short message: who streamed, how long, why this one beat the others, "want clips?".
   Push it unless quiet hours. Do NOT start until they say yes. On yes, run the full workflow above for that link:
-  progress DINGs, 5–10 clips, hooks, suggested titles, and captioned versions (stage 6) alongside the raw clips.
+  progress DINGs, the best 3–5 clips (stage5_cut.py) with hook/title/caption/hashtags, and captioned versions (stage 6) alongside the raw clips.
   If they say no or pick a different one of the skipped streams, do that instead.
   If the session's container was replaced, reinstall first (`pip install -q -r requirements.txt`).
 To stop: remove streamers from `watch_streamers`, or ask Claude to turn off the scheduled task.

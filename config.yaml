@@ -67,8 +67,33 @@ crop_mode: center          # center = zoom into the middle of the screen
                            # blur   = whole stream in the middle, blurred copy behind it
 caption_font: Inter Display Black   # any installed font; falls back to a default if missing
 words_per_caption: 3       # how many words show on screen at once
-hook_seconds: 4            # how long the hook text stays at the top (0 = whole clip)
+hook_seconds: 3            # how long the hook text stays at the top, from the first frame (0 = whole clip)
 censor_curses: true       # stage 6: star one vowel in curse words in captions/titles (F*CK, SH*T)
+
+# --- Stage 5: cutting clips (stage5_cut.py) ---
+clips_per_stream: 5        # best 3-5 clips per stream, ranked by how strong the peak moment is
+min_clips_per_stream: 3
+clip_target_min: 20        # aim for 20-40 seconds...
+clip_target_max: 40        # ...clips longer than this get flagged
+clip_hard_max: 45          # never longer than this (the end gets trimmed)
+peak_lead_seconds: 2       # start the clip this many seconds before the peak moment (1-3)
+audio_peak_search: [-25, 5]   # stage 3: look for the loudest moment from 25s before to 5s after a chat spike
+                              # (chat reacts a few seconds after the thing happens)
+dead_air_seconds: 0.7      # cut out any pause longer than this (jump cut). Raise it if cuts feel too choppy
+dead_air_pad: 0.15         # keep this much quiet around speech so words don't get chopped
+dead_air_loud_db: 8        # a stretch with no words still stays if it's this many dB louder than the clip's
+                           # usual level (yelling, laughing, gunfire, a crash)
+first_seconds_check: 2     # flag clips with no speech or loud action in the first N seconds
+hook_max_words: 8
+hashtag_count: [3, 4]      # min and max hashtags
+banned_hashtags: [fyp, foryou, foryoupage, viral, clips, clip, ai]
+streamer_names:            # full names used in titles, captions and hashtags (searchable)
+  stableronaldo: Stable Ronaldo
+  lacy: Lacy
+  jasontheween: Jason The Ween
+
+# --- Stage 6: top text ---
+title_bar: false           # true = also show the old whole-clip title bar after the hook
 
 # --- Stage 6: caption position ---
 caption_position: bottom   # bottom or middle

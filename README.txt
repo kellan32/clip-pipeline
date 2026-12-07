@@ -9,7 +9,10 @@ WHAT'S IN HERE
   stage2_transcribe.py transcribe speech with timestamps (Whisper)
   stage3_spikes.py     find the busiest chat moments (emote spam counts extra)
   stage4_analyze.py    ask Claude to score each moment (needs ANTHROPIC_API_KEY)
-  stage5_render.py     cut 9:16 clips with captions + a review .txt for each
+  stage5_cut.py        pick the best 3-5 clips, start on the peak, jump-cut dead air, 20-40s (max 45),
+                       9:16, plus a .json/.txt per clip (hook, title, caption, hashtags, flags)
+  stage6_caption.py    burn in word-by-word captions + the hook text for the first 3 seconds
+  stage5_render.py     old all-in-one renderer (kept for reference)
   common.py            shared helpers
 
 HOW TO USE IT IN A NEW CLAUDE CODE SESSION

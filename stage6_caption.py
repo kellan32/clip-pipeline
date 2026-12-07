@@ -1,16 +1,19 @@
-"""Stage 6: add word-by-word captions and a title bar to the cut clips.
+"""Stage 6: add word-by-word captions and the hook text to the cut clips.
 
 Takes the raw clips in output/<id>/no_text/, transcribes each one, burns in captions
-(2-3 words at a time, near the bottom of the frame) and a title bar at the top, and saves the result
-in output/<id>/ready/. The raw clips are left untouched.
+(2-3 words at a time, near the bottom of the frame) and the hook at the top from the first frame
+for hook_seconds (3 s), and saves the result in output/<id>/ready/ together with the clip's
+.json/.txt (title, caption, hashtags). The raw clips are left untouched.
 
-Titles come from output/<id>/titles.json, e.g. {"clip_01_falls_in_pool": "LACY falls in the pool"}.
-Title style: name WHO it's about and WHAT happened, plainly: "[STREAMER] [does thing] [where/with who]".
+The hook comes from the clip's .json written by stage5_cut.py ("hook"). Clips cut the old way
+fall back to output/<id>/titles.json, e.g. {"clip_01_falls_in_pool": "LACY falls in the pool"}.
+title_bar: true in config.yaml also shows the title for the rest of the clip (the old look).
 
 Usage:
   python3 stage6_caption.py <id> --transcripts        print each clip's words (to help write titles)
   python3 stage6_caption.py <id>                      caption every clip that has a title
   python3 stage6_caption.py <id> clip_01_falls_in_pool --title "LACY falls in the pool"
+  python3 stage6_caption.py <id> clip_01_falls_in_pool --hook "Lacy falls in the pool"
   python3 stage6_caption.py <id> --speakers           check which clips get coloured voices (no render)
 
 Speaker colours (speaker_colors in config.yaml): the main voice stays white, other voices are
@@ -18,6 +21,7 @@ green / yellow. Only used when the voices are easy to tell apart; otherwise ever
 """
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -53,13 +57,19 @@ def transcribe(clip, cache, cfg, model_box, prompt=""):
         cached = load_json(cache)
         if isinstance(cached, dict) and cached.get("prompt") == prompt:
             return cached["words"]
+    words = transcribe_audio(load_audio(clip), cfg, model_box, prompt)
+    save_json(cache, {"prompt": prompt, "words": words})
+    return words
+
+
+def transcribe_audio(audio, cfg, model_box, prompt=""):
+    """Word timings for 16 kHz mono samples (see transcribe)."""
     if not model_box:
         from faster_whisper import WhisperModel
         print(f"  Loading Whisper '{cfg['whisper_model']}' model...")
         model_box.append(WhisperModel(cfg["whisper_model"], device="cpu", compute_type="int8"))
     # condition_on_previous_text=False stops Whisper skipping whole stretches of noisy IRL audio
     # (it once dropped 28 s of a parking-lot clip); the prompt fixes names and "stream"/"string".
-    audio = load_audio(clip)
 
     def run(hint, vad=False):
         segments, _ = model_box[0].transcribe(audio, language=cfg.get("whisper_language"),
@@ -93,7 +103,6 @@ def transcribe(clip, cache, cfg, model_box, prompt=""):
         plain = run("")
         if len(words) < 0.9 * len(plain):
             words = plain
-    save_json(cache, {"prompt": prompt, "words": words})
     return words
 
 
@@ -142,7 +151,7 @@ def clip_length(clip):
     return float(out.stdout.strip())
 
 
-def write_ass(path, words, title, length, cfg):
+def write_ass(path, words, hook, length, cfg, title=None):
     w, h = 1080, 1920
     font = cfg.get("caption_font", "Inter")
     if cfg.get("caption_position", "bottom") == "middle":
@@ -156,7 +165,7 @@ def write_ass(path, words, title, length, cfg):
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, "
         "BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, "
         "BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-        # Title bar: black text on a white box, top centre, whole clip.
+        # Hook (and the optional title bar): black text on a white box, top centre.
         f"Style: Title,{font},{cfg.get('title_size', 62)},&H00000000,&H00000000,&H00FFFFFF,"
         f"&H00FFFFFF,1,0,0,0,100,100,0,0,3,22,0,8,70,70,{int(h * 0.09)},1",
         # Captions: bold white, thick black outline. Bottom of the frame, raised just above
@@ -166,9 +175,13 @@ def write_ass(path, words, title, length, cfg):
         "",
         "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
-        f"Dialogue: 1,{ass_time(0)},{ass_time(length)},Title,,0,0,0,,"
-        f"{ass_escape(censor(title) if cfg.get('censor_curses', True) else title)}",
     ]
+    tidy = lambda t: ass_escape(censor(t) if cfg.get("censor_curses", True) else t)
+    hook_end = length if cfg.get("hook_seconds", 3) <= 0 else min(cfg.get("hook_seconds", 3), length)
+    if hook:
+        lines.append(f"Dialogue: 1,{ass_time(0)},{ass_time(hook_end)},Title,,0,0,0,,{tidy(hook)}")
+    if title and cfg.get("title_bar", False) and hook_end < length:
+        lines.append(f"Dialogue: 1,{ass_time(hook_end)},{ass_time(length)},Title,,0,0,0,,{tidy(title)}")
     groups = group_words(words, cfg.get("caption_words", 3))
     for i, g in enumerate(groups):
         start = g[0]["start"]
@@ -195,10 +208,14 @@ def write_ass(path, words, title, length, cfg):
 
 def main():
     args = sys.argv[1:]
-    title_arg = None
+    title_arg = hook_arg = None
     if "--title" in args:
         i = args.index("--title")
         title_arg = args[i + 1]
+        del args[i:i + 2]
+    if "--hook" in args:
+        i = args.index("--hook")
+        hook_arg = args[i + 1]
         del args[i:i + 2]
     show = "--transcripts" in args
     check_speakers = "--speakers" in args
@@ -207,8 +224,8 @@ def main():
         raise SystemExit(__doc__)
     cfg = load_config()
     vod_id, only = args[0], [a.removesuffix(".mp4") for a in args[1:]]
-    if title_arg and len(only) != 1:
-        raise SystemExit("--title needs exactly one clip name, e.g. clip_01_falls_in_pool")
+    if (title_arg or hook_arg) and len(only) != 1:
+        raise SystemExit("--title/--hook need exactly one clip name, e.g. clip_01_falls_in_pool")
 
     base = ROOT / cfg["output_folder"] / vod_id
     raw_dir, ready = base / "no_text", base / "ready"
@@ -224,6 +241,14 @@ def main():
     if title_arg:
         titles[clips[0].stem] = title_arg
         save_json(titles_file, titles)
+
+    def meta_of(clip):
+        p = clip.with_suffix(".json")
+        return load_json(p) if p.exists() else {}
+    if hook_arg:
+        meta = meta_of(clips[0])
+        meta["hook"] = hook_arg
+        save_json(clips[0].with_suffix(".json"), meta)
 
     info_file = ROOT / cfg["work_folder"] / vod_id / "info.json"
     info = load_json(info_file) if info_file.exists() else {}
@@ -249,13 +274,15 @@ def main():
                 continue
         elif check_speakers:
             raise SystemExit("speaker_colors is off in config.yaml")
-        title = titles.get(clip.stem)
-        if not title:
+        meta = meta_of(clip)
+        title = titles.get(clip.stem) or meta.get("title")
+        hook = meta.get("hook") or title       # old clips: the title is the hook
+        if not hook:
             missing.append(clip.stem)
             continue
         length = clip_length(clip)
         subs = ready / f"{clip.stem}.ass"
-        n = write_ass(subs, words, title, length, cfg)
+        n = write_ass(subs, words, hook, length, cfg, title)
         out = ready / f"{clip.stem}.mp4"
         print(f"  Captioning {clip.stem} ({length:.0f}s, {n} captions)...")
         subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(clip),
@@ -263,16 +290,19 @@ def main():
                         "-crf", "20", "-c:a", "copy", "-movflags", "+faststart", str(out)],
                        check=True, cwd=ready)
         subs.unlink()
-        made.append(out)
+        for ext in (".json", ".txt"):           # title / caption / hashtags travel with the clip
+            if clip.with_suffix(ext).exists():
+                shutil.copy(clip.with_suffix(ext), ready / (clip.stem + ext))
+        made.append((out, hook))
 
     if show or check_speakers:
         return
     banner("STAGE 6 DONE — captioned clips")
-    for out in made:
-        print(f"  {out.name}  ({out.stat().st_size / 1e6:.1f} MB)  \"{titles[out.stem]}\"")
+    for out, hook in made:
+        print(f"  {out.name}  ({out.stat().st_size / 1e6:.1f} MB)  hook: \"{hook}\"")
     if missing:
-        print("  No title yet (skipped): " + ", ".join(missing))
-        print(f"  Add titles to {titles_file} or use --title, then run again.")
+        print("  No hook or title yet (skipped): " + ", ".join(missing))
+        print(f"  Cut them with stage5_cut.py, or use --hook / --title, then run again.")
     print(f"  Folder: {ready}")
 
 
