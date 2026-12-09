@@ -165,9 +165,10 @@ def write_ass(path, words, hook, length, cfg, title=None):
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, "
         "BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, "
         "BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-        # Hook (and the optional title bar): black text on a white box, top centre.
+        # Hook (and the optional title bar): black text on a white box, top centre, pushed down
+        # below TikTok's Following / For You tabs and search button (hook_top_margin in config.yaml).
         f"Style: Title,{font},{cfg.get('title_size', 62)},&H00000000,&H00000000,&H00FFFFFF,"
-        f"&H00FFFFFF,1,0,0,0,100,100,0,0,3,22,0,8,70,70,{int(h * 0.09)},1",
+        f"&H00FFFFFF,1,0,0,0,100,100,0,0,3,22,0,8,70,70,{int(h * cfg.get('hook_top_margin', 0.20))},1",
         # Captions: bold white, thick black outline. Bottom of the frame, raised just above
         # where TikTok/Shorts put their caption text and buttons (caption_position in config.yaml).
         f"Style: Cap,{font},{cfg.get('caption_size', 96)},&H00FFFFFF,&H00FFFFFF,&H00000000,"

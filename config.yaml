@@ -67,6 +67,7 @@ crop_mode: center          # center = zoom into the middle of the screen
                            # blur   = whole stream in the middle, blurred copy behind it
 caption_font: Inter Display Black   # any installed font; falls back to a default if missing
 words_per_caption: 3       # how many words show on screen at once
+hook_top_margin: 0.20      # how far down the hook sits (share of screen height from the top; keeps it below TikTok's tabs/search)
 hook_seconds: 3            # how long the hook text stays at the top, from the first frame (0 = whole clip)
 censor_curses: true       # stage 6: star one vowel in curse words in captions/titles (F*CK, SH*T)
 
