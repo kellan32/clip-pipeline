@@ -24,7 +24,8 @@ ffmpeg must be installed. No ANTHROPIC_API_KEY is needed: Claude (you) does the 
    a crash) — usually the real peak, since chat reacts late. Write `work/<id>/analysis.json` keyed by spike time
    as a string, with: clippable, score, peak_seconds, start_seconds (1-3 s BEFORE the peak, not at the setup:
    if it needs context, the hook carries it), end_seconds (just after the payoff), cut_out ([[from,to]] stretches
-   of reading chat / AFK to drop, or []), name (short file slug), reason, hook_text (≤8 words, who + what, e.g.
+   of reading chat / AFK to drop, or []), optional keep ([[from,to]] stretches never jump-cut: silent action like a
+   crash and its aftermath, otherwise the dead-air cutter removes it), name (short file slug), reason, hook_text (≤8 words, who + what, e.g.
    "Jason rages at his Valorant teammate"), title ("[Full streamer name] [what happened] [where/with whom]",
    e.g. "Stable Ronaldo argues with Best Buy employee over a speaker"; full names: Stable Ronaldo, Jason The Ween,
    Lacy), question (one short comment bait: "Who was wrong here?"), hashtags (3-4: streamer, other people,

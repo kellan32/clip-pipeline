@@ -203,14 +203,16 @@ def real_words(words):
     return out
 
 
-def plan_cut(words, audio, length, cut_out, cfg, lead_in=0.0):
-    """Which parts of the stretch to keep (seconds from its start), after jump-cutting dead air."""
+def plan_cut(words, audio, length, cut_out, cfg, lead_in=0.0, protect=()):
+    """Which parts of the stretch to keep (seconds from its start), after jump-cutting dead air.
+    protect: stretches that are never jump-cut (silent action: a crash and its aftermath)."""
     pad = cfg.get("dead_air_pad", 0.15)
     words = real_words(words)
     loud, _ = loud_spans(audio, cfg.get("dead_air_loud_db", 8))
     keep = [(w["start"] - pad, w["end"] + pad) for w in words] + [(a - pad, b + pad) for a, b in loud]
     if lead_in > 0:     # the 1-3 s before the peak is the action itself (a hit, a fall): never cut it
         keep.append((0.0, lead_in + 0.5))
+    keep += [(a, b) for a, b in protect]
     keep = [[max(0.0, a), min(length, b)] for a, b in keep if b > 0 and a < length]
     keep = merge(keep, cfg.get("dead_air_seconds", 0.7))
     keep = subtract(keep, cut_out)
@@ -403,7 +405,8 @@ def main():
             save_json(cache, words)
         cut_out = [[a - start, b - start] for a, b in clip.get("cut_out") or []]
         lead_in = (peak - start) if peak is not None and peak > start else 0.0
-        keep, trimmed = plan_cut(words, audio, length, cut_out, cfg, lead_in)
+        protect = [[a - start, b - start] for a, b in clip.get("keep") or []]
+        keep, trimmed = plan_cut(words, audio, length, cut_out, cfg, lead_in, protect)
         final = round(sum(b - a for a, b in keep), 1)
         removed = round(length - final, 1)
 
