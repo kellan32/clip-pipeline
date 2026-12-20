@@ -123,6 +123,10 @@ caption_vocab:             # words Whisper should spell right in captions (it he
   - mogger
   - Mooda
   - losers bracket
+  - John Pork
+  - Tung Tung Tung Sahur
+  - Maybach
+  - Coremas
 
 # --- Stage 6: voice colours in captions ---
 speaker_colors: true       # main voice white, anyone else green, ONLY when it's easy to tell them apart
