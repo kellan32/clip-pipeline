@@ -137,7 +137,7 @@ watch_streamers:           # site:name — twitch:... or kick:...
   - twitch:lacy
   - twitch:jasontheween
 watch_max_age_hours: 12    # only offer streams that ended within this many hours
-watch_ask_first: true      # ask the user before clipping (don't start on your own)
+watch_ask_first: false     # false = clip the picked (Jason) stream right away, no asking
 watch_pick_one: true       # only offer ONE of the finished streams: the one likely to clip best
 watch_wait_hours: 3        # if another watched streamer is still live, wait up to this long to compare
 watch_focus: twitch:jasontheween   # ONLY clip this streamer. The others above are watched just in case he

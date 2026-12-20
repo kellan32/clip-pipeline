@@ -62,16 +62,14 @@ Lacy and JasonTheWeen. An hourly scheduled task wakes this session and runs `pyt
 offered. Ron's/Lacy's streams are offered only when Jason wasn't streaming himself at the time AND his name
 (`watch_focus_names`) is in that VOD's title or its viewer clips' titles (a `GUEST` line); otherwise watch.py prints
 `SKIP` and marks them handled itself. On those guest streams, clip only the moments Jason is in.
-The user wants **ask first** and **only one stream out of the watched ones** (`watch_ask_first`, `watch_pick_one`):
-- No `PICK` line (only LIVE / NOTHING / ERROR / WAIT): say NOTHING to the user (no "hourly check found nothing"
+The user wants **automatic clipping, no asking** (`watch_ask_first: false`) and **only one stream** (`watch_pick_one`):
+- No `PICK` line (only LIVE / NOTHING / SKIP / ERROR / WAIT): say NOTHING to the user (no "hourly check found nothing"
   message, no push). Only if an ERROR repeats for several hours, tell them once.
-- `PICK <link> | <why>`: the stream most likely to make good TikTok clips (most viewer-clip views, then VOD views).
-  Run `python3 watch.py --done` with EVERY `READY` link from that run (the pick and the skipped ones), then
-  ask the user in one short message: who streamed, how long, why this one beat the others, "want clips?".
-  Push it unless quiet hours. Do NOT start until they say yes. On yes, run the full workflow above for that link:
-  progress DINGs, the best 3–5 clips (stage5_cut.py) with hook/title/caption/hashtags, and captioned versions (stage 6) alongside the raw clips.
-  If they say no or pick a different one of the skipped streams, do that instead.
-  If the session's container was replaced, reinstall first (`pip install -q -r requirements.txt`).
+- `PICK <link> | <why>`: run `python3 watch.py --done` with EVERY `READY` link from that run, then START the full
+  workflow above for the picked link right away (don't ask): first a short message (who streamed, how long, guest
+  stream or his own, time estimate), progress DINGs, the best 3–5 clips (stage5_cut.py) with
+  hook/title/caption/hashtags, and captioned versions (stage 6) alongside the raw clips. Push unless quiet hours.
+If the session's container was replaced, reinstall first (`pip install -q -r requirements.txt`).
 To stop: remove streamers from `watch_streamers`, or ask Claude to turn off the scheduled task.
 
 ## Progress updates
