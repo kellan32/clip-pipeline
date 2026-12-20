@@ -58,6 +58,10 @@ ffmpeg must be installed. No ANTHROPIC_API_KEY is needed: Claude (you) does the 
 ## Auto-run when a stream ends (`watch.py`)
 Streamers to watch are in config.yaml `watch_streamers` (`twitch:name` / `kick:name`); currently StableRonaldo,
 Lacy and JasonTheWeen. An hourly scheduled task wakes this session and runs `python3 watch.py`.
+**The user's account is Jason-only now** (`watch_focus: twitch:jasontheween`): only Jason's own streams are
+offered. Ron's/Lacy's streams are offered only when Jason wasn't streaming himself at the time AND his name
+(`watch_focus_names`) is in that VOD's title or its viewer clips' titles (a `GUEST` line); otherwise watch.py prints
+`SKIP` and marks them handled itself. On those guest streams, clip only the moments Jason is in.
 The user wants **ask first** and **only one stream out of the watched ones** (`watch_ask_first`, `watch_pick_one`):
 - No `PICK` line (only LIVE / NOTHING / ERROR / WAIT): say NOTHING to the user (no "hourly check found nothing"
   message, no push). Only if an ERROR repeats for several hours, tell them once.

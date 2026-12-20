@@ -140,6 +140,9 @@ watch_max_age_hours: 12    # only offer streams that ended within this many hour
 watch_ask_first: true      # ask the user before clipping (don't start on your own)
 watch_pick_one: true       # only offer ONE of the finished streams: the one likely to clip best
 watch_wait_hours: 3        # if another watched streamer is still live, wait up to this long to compare
+watch_focus: twitch:jasontheween   # ONLY clip this streamer. The others above are watched just in case he
+                           # shows up on their stream while NOT streaming himself (then that stream is offered)
+watch_focus_names: [jason, ween, jasontheween]   # words in a VOD/clip title that mean he's on that stream
 
 # --- Notifications ---
 timezone: America/New_York   # your time zone (e.g. America/Chicago, America/Los_Angeles)

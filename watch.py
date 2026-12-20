@@ -21,6 +21,10 @@ the VOD's view count). The last line is then one of:
   WAIT <why>                another watched streamer is still live; compare once they finish
                             (waits at most watch_wait_hours after the first stream ended)
 
+With watch_focus set (e.g. twitch:jasontheween), only that streamer's streams are offered. Another
+watched streamer's finished stream gets a SKIP line (and is marked handled) unless the focus
+streamer wasn't streaming himself then and is named in its VOD or viewer clip titles (GUEST line).
+
 A stream that ended more than watch_max_age_hours ago is never READY, so an old VOD isn't
 picked up by mistake (for example if the list of handled VODs was lost).
 """
@@ -43,8 +47,8 @@ def hours_ago(dt):
 
 def check_twitch(login):
     q = ('query($l:String!){user(login:$l){stream{id createdAt}'
-         'videos(first:1,type:ARCHIVE,sort:TIME){edges{node{id createdAt lengthSeconds status viewCount}}}'
-         'clips(first:100,criteria:{period:LAST_DAY,sort:VIEWS_DESC}){edges{node{viewCount video{id}}}}}}')
+         'videos(first:1,type:ARCHIVE,sort:TIME){edges{node{id title createdAt lengthSeconds status viewCount}}}'
+         'clips(first:100,criteria:{period:LAST_DAY,sort:VIEWS_DESC}){edges{node{title viewCount video{id}}}}}}')
     import time
     for attempt in range(3):
         r = requests.post(TWITCH_GQL, json={"query": q, "variables": {"l": login}}, timeout=20,
@@ -70,10 +74,12 @@ def check_twitch(login):
     start = datetime.fromisoformat(v["createdAt"].replace("Z", "+00:00"))
     ended = hours_ago(start) - v["lengthSeconds"] / 3600
     # Clips viewers made of this stream: the best early sign of how well it will clip.
-    clips = [e["node"]["viewCount"] for e in (user.get("clips") or {}).get("edges") or []
+    nodes = [e["node"] for e in (user.get("clips") or {}).get("edges") or []
              if (e["node"].get("video") or {}).get("id") == v["id"]]
+    clips = [n["viewCount"] for n in nodes]
     stats = {"clips": len(clips), "clip_views": sum(clips), "vod_views": v.get("viewCount") or 0,
-             "hours": v["lengthSeconds"] / 3600}
+             "hours": v["lengthSeconds"] / 3600, "start": start,
+             "titles": [v.get("title") or ""] + [n.get("title") or "" for n in nodes]}
     return "VOD", f"{v['lengthSeconds'] / 3600:.1f}h stream, ended {ended:.1f}h ago", \
         (f"https://www.twitch.tv/videos/{v['id']}", ended, stats)
 
@@ -95,7 +101,8 @@ def check_kick(slug):
     start = datetime.fromisoformat(v["start_time"]).replace(tzinfo=timezone.utc)
     length = v["duration"] / 1000 / 3600
     ended = hours_ago(start) - length
-    stats = {"clips": 0, "clip_views": 0, "vod_views": v.get("views") or 0, "hours": length}
+    stats = {"clips": 0, "clip_views": 0, "vod_views": v.get("views") or 0, "hours": length,
+             "start": start, "titles": [v.get("session_title") or ""]}
     return "VOD", f"{length:.1f}h stream, ended {ended:.1f}h ago", \
         (f"https://kick.com/{slug}/videos/{v['video']['uuid']}", ended, stats)
 
@@ -118,6 +125,46 @@ def is_quiet(cfg):
     return (a <= now or now < b) if a > b else (a <= now < b)
 
 
+def focus_filter(ready, focus, focus_vod, focus_live, cfg, state):
+    """With watch_focus set, only the focus streamer's own streams are offered. Another watched
+    streamer's stream is offered only if the focus streamer wasn't streaming himself at the time
+    and his name shows up in that VOD's title or its viewer clips' titles. Skipped streams are
+    marked handled (SKIP line) so they don't come up again."""
+    import re
+    names = [n.lower() for n in cfg.get("watch_focus_names") or [focus.partition(":")[2]]]
+    keep = []
+    for entry, vod in ready:
+        if entry == focus:
+            keep.append((entry, vod))
+            continue
+        st = vod[2]
+        start, end = st["start"], st["start"]
+        from datetime import timedelta
+        end = start + timedelta(hours=st["hours"])
+        why = None
+        if focus_live:
+            why = f"{focus} is streaming himself"
+        elif focus_vod:
+            fs = focus_vod[2]["start"]
+            fe = fs + timedelta(hours=focus_vod[2]["hours"])
+            if fs < end and start < fe:
+                why = f"{focus} was streaming himself at the same time"
+        hits = [t for t in st["titles"] if any(re.search(rf"\b{re.escape(n)}\b", t.lower()) for n in names)]
+        if not why and not hits:
+            why = f"{focus} doesn't seem to be on it (not named in the VOD or clip titles)"
+        if why:
+            print(f"SKIP     {vod[0]}  {entry}: {why}")
+            state["done"].append(vod[0])
+            save_json(STATE, state)
+        else:
+            st["guest"] = f"{focus} was on this stream ({len(hits)} titles name him, e.g. \"{hits[0][:60]}\")"
+            print(f"GUEST    {vod[0]}  {entry}: {st['guest']}")
+            keep.append((entry, vod))
+    # His own stream always wins over one he was a guest on.
+    own = [r for r in keep if r[0] == focus]
+    return own or keep
+
+
 def main():
     if "--quiet" in sys.argv:
         print("QUIET" if is_quiet(load_config()) else "AWAKE")
@@ -135,6 +182,8 @@ def main():
     cfg = load_config()
     max_age = cfg.get("watch_max_age_hours", 12)
     ready, live = [], []
+    focus = cfg.get("watch_focus")
+    focus_vod = None          # focus streamer's latest VOD (even if already clipped), to spot overlap
     for entry in cfg.get("watch_streamers") or []:
         site, _, name = entry.partition(":")
         try:
@@ -142,6 +191,8 @@ def main():
         except Exception as e:   # one broken check shouldn't stop the others
             print(f"ERROR    {entry}: {e}")
             continue
+        if entry == focus and status == "VOD":
+            focus_vod = vod
         if status != "VOD":
             print(f"{status:8} {entry}: {note}")
             if status == "LIVE":
@@ -156,18 +207,20 @@ def main():
                   f"{st['clip_views']:,} views, VOD {st['vod_views']:,} views")
             ready.append((entry, vod))
 
+    if focus and ready:
+        ready = focus_filter(ready, focus, focus_vod, focus in live, cfg, state)
     if not ready or not cfg.get("watch_pick_one", False):
         return
     first_ended = max(v[1] for _, v in ready)          # hours since the earliest one ended
     wait = cfg.get("watch_wait_hours", 3)
-    if live and first_ended < wait:
+    if live and first_ended < wait and not focus:   # with a focus streamer there's nothing to compare
         print(f"WAIT {', '.join(live)} still live; comparing once they finish "
               f"(at most {wait - first_ended:.1f}h more)")
         return
     entry, vod = max(ready, key=lambda r: clip_score(r[1][2]))
     others = [f"{e} ({v[2]['clip_views']:,} clip views)" for e, v in ready if e != entry]
     why = f"{entry}: {vod[2]['clip_views']:,} viewer clip views, {vod[2]['clips']} clips, " \
-          f"VOD {vod[2]['vod_views']:,} views"
+          f"VOD {vod[2]['vod_views']:,} views" + (f"; {vod[2]['guest']}" if vod[2].get("guest") else "")
     print(f"PICK {vod[0]} | {why}" + (f"; beats {', '.join(others)}" if others else ""))
 
 
