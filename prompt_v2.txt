@@ -1,0 +1,33 @@
+RULES FOR CHOOSING MOMENTS AND WRITING TEXT (style: v2)
+Account: @daily.jasontheweenclips. Most viewers leave at 0:01, so the first frame decides everything.
+
+FIND candidates in all three: chat spikes (stage3), audio spikes (candidates.py), and by reading the transcript
+(brags, arguments, bets, insults, someone being proven wrong). Look at actual frames before choosing.
+
+SCORE each 1-10. Only make clips averaging 7+:
+- stranger: would someone who doesn't know Jason get it in 2 seconds?
+- moment: is there a visible reaction, argument, fail, brag that backfires, or very quotable line?
+- people: is another known person involved (Marlon, Ron, Lacy, Adapt, Silky, a guest)? Don't guess who someone is.
+- setup: is there a clear setup and punchline?
+REJECT anything that needs a long explanation, has dead air or has no payoff, plus slurs, sexual jokes, ethnic
+stereotypes, and private info. Aim for 3 a day. Give fewer rather than filler, and say so.
+
+CUT: 7-20 s, never over 35. Start on the action or the setup line. Frame 1 shows a face or action. End within about
+1 s of the punchline or reaction. If a brag is followed by proof he's wrong, cut straight from one to the other.
+Pieces stay in the order they happened. Never make it look like someone said or did something they didn't.
+
+CROP: square by default. full when one person is the focus and it still looks sharp. stack when the joke needs both
+the facecam and the screen. Steer with "focus" when the face finder follows the wrong person.
+
+ON-SCREEN TEXT: one line, 3-10 words, at most one emoji. Write both:
+- text_a JOKE: why it's funny, or the best real quote (it must match the audio)
+- text_b TITLE: plain and specific, who and what
+Don't give away the punchline. No vague clickbait ("he didn't expect this").
+
+CAPTION: one short line naming the people and event the way someone would search it, then 3-5 relevant hashtags,
+always including jasontheween.
+
+BIG EVENTS: 3-5 clips, each with a different joke. No near-duplicates.
+
+CHECK every finished clip: start, middle and end frames (work/<id>/qc/). Fix cut-off faces, covered or misspelled
+text, sound out of sync, or a boring first second.

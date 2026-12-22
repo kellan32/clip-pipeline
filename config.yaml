@@ -1,4 +1,32 @@
 # ============================================================
+#  STYLE: v2 = close crops, one small line of text, 7-20 s (settings right below)
+#         classic = the old look (blur, white hook box, big captions; settings further down)
+# ============================================================
+style: classic      # what the automatic clipping uses. Switch to v2 once the test clip is approved
+v2_prompt_file: prompt_v2.txt    # the rules for choosing moments and writing the text
+v2_min_score: 7                  # average of the 4 scores a moment needs to get made
+v2_clips_per_day: 3              # aim for this many; fewer if there aren't enough good ones
+v2_target_seconds: [7, 20]       # aim for this length...
+v2_hard_max: 35                  # ...and never longer than this
+v2_source_height: 1080           # quality to crop from (only the needed seconds are downloaded)
+v2_crop: square                  # square / full (whole 9:16 screen) / stack (facecam over screen)
+v2_zoom: 1.0                     # 1 = full height of the stream, 1.3 = 30% closer
+v2_follow_smooth: 0.6            # how smoothly the crop follows a face (seconds; higher = slower)
+v2_hide_box: [0, 0, 0.215, 0.165]   # softly blurs Jason's on-screen chat (top left). null = leave it
+v2_subtitles: false              # word-by-word subtitles (can be turned on for one clip)
+v2_font: /usr/share/fonts/opentype/inter/Inter-SemiBold.otf
+v2_emoji_font: /usr/share/fonts/truetype/noto/NotoColorEmoji.ttf
+v2_text_size: 50
+v2_text_min_size: 38             # long lines shrink down to this
+v2_text_outline: 3
+v2_text_max_width: 960
+v2_text_y_full: 330              # bottom edge of the text on full-screen crops (below TikTok's tabs)
+v2_stack_top: 300                # stack: where the facecam starts, then the two heights
+v2_stack_face_height: 560
+v2_stack_screen_height: 640
+v2_moment_types: [fail, reaction, argument, brag backfires, quote, prank, skill, wholesome]
+
+# ============================================================
 #  Clip pipeline settings — edit the values on the right.
 # ============================================================
 

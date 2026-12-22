@@ -15,6 +15,7 @@ captions into output/<id>/ready/.
 Usage:
   python3 stage5_cut.py <id>            cut the clips (skips ones already cut; --force redoes them)
   python3 stage5_cut.py <id> --plan     show what would be cut and the flags, without making video
+  python3 stage5_cut.py <id> --classic  use this old style even when config.yaml says style: v2
   python3 stage5_cut.py <id> --review   print the review list of the clips already cut
 """
 import re
@@ -337,6 +338,10 @@ def show_review(base, raw_dir):
 
 def main():
     args = sys.argv[1:]
+    if load_config().get("style") == "v2" and "--classic" not in args and "--review" not in args:
+        import stage5_v2                 # the new look; add --classic for the old one
+        return stage5_v2.main(args)
+    args = [a for a in args if a != "--classic"]
     plan_only, force, review = "--plan" in args, "--force" in args, "--review" in args
     args = [a for a in args if not a.startswith("--")]
     if len(args) != 1:

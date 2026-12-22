@@ -5,3 +5,5 @@ pyyaml
 requests
 numpy
 sherpa-onnx
+opencv-python-headless
+pillow

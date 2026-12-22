@@ -9,6 +9,22 @@ pip install -q -r requirements.txt
 ```
 ffmpeg must be installed. No ANTHROPIC_API_KEY is needed: Claude (you) does the scoring in-session.
 
+## Two styles (`style` in config.yaml)
+`classic` = steps 3-7 below. `v2` = the new look the user asked for (Dec 2026: close crops, one small line of text,
+7-20 s). **`style` stays `classic` until the user approves the first v2 test clip; then set it to `v2`** and use this
+for every stream, including the automatic ones:
+1. Stage 1-3 as below (720p is fine for finding moments), plus `python3 candidates.py <id>` for loud moments and
+   `candidates.py <id> <seconds> ...` for frame strips. Read the transcript too. Always look at frames before choosing.
+2. Follow `prompt_v2.txt`; write `work/<id>/picks.json` (format at the top of `stage5_v2.py`). Average score 7+,
+   aim for 3 a day (3-5 for a big event), fewer rather than filler, and tell the user when it's fewer.
+3. `python3 stage5_v2.py <id>` (`--plan` first). It downloads only the needed seconds in 1080p, follows the face,
+   alternates text A (joke) / B (title) and writes `output/<date>/` (videos + `summary.txt`) and `output/clips.csv`.
+   No stage 6. `hide_box` blurs Jason's on-screen chat (it can show insults); check it fits the stream's layout.
+4. LOOK at `work/<id>/qc/` (start/middle/end) and check the words at both ends of each clip; fix and `--force`.
+   Mention any time skipped between pieces. Send the videos plus the summary.
+5. The user fills in views etc. in clips.csv (never overwritten by reruns); `python3 results.py` compares them.
+   output/ isn't in git: send clips.csv to the user too, so it survives a new container.
+
 ## Workflow
 1. **Check the VOD length first** and give a time estimate: Kick about 20–25 min per hour of stream, Twitch about 13–15 min per hour
    (Kick chat ≈ 12 min/hour, Twitch chat ≈ 8–9 min/hour; transcription ≈ 10–16 min/hour on 4 CPUs).
