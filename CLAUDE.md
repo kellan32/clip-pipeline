@@ -22,6 +22,7 @@ stream, including the automatic ones. `classic` (steps 3-7 below) is only for wh
 4. LOOK at `work/<id>/qc/` (start/middle/end) and check the words at both ends of each clip; fix and `--force`.
    Mention any time skipped between pieces. Send the videos plus the summary.
 5. The user fills in views etc. in clips.csv (never overwritten by reruns); `python3 results.py` compares them.
+   The user OK'd deleting old streams (video.mp4, audio.wav) once clips are delivered; keep the newest. Never output/.
    output/ isn't in git: send clips.csv to the user too, so it survives a new container.
 
 ## Workflow
