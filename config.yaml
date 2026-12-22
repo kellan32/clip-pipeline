@@ -12,7 +12,8 @@ v2_source_height: 1080           # quality to crop from (only the needed seconds
 v2_crop: square                  # square / full (whole 9:16 screen) / stack (facecam over screen)
 v2_zoom: 1.0                     # 1 = full height of the stream, 1.3 = 30% closer
 v2_follow_smooth: 0.6            # how smoothly the crop follows a face (seconds; higher = slower)
-v2_hide_box: [0, 0, 0.215, 0.165]   # softly blurs Jason's on-screen chat (top left). null = leave it
+v2_hide_box: [[0, 0, 0.215, 0.165], [0.835, 0, 0.165, 0.045]]   # softly blurs Jason's on-screen chat (top left)
+                                 # and sub counter (top right). null = leave them
 v2_subtitles: false              # word-by-word subtitles (can be turned on for one clip)
 v2_font: /usr/share/fonts/opentype/inter/Inter-SemiBold.otf
 v2_emoji_font: /usr/share/fonts/truetype/noto/NotoColorEmoji.ttf

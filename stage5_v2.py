@@ -18,7 +18,7 @@ One pick:  {"name": "maybach_stuck", "pieces": [[from, to], ...] in stream secon
   "why": "...",  and optional: "zoom": 1.2, "focus": [[stream second, x 0-1], ...] (steer the crop by hand),
   "subtitles": true, "mute": [[from, to]], "text_style": "A"/"B", "text_y": 300,
   "face_box"/"screen_box": [x, y, w, h] 0-1 (stack only),
-  "hide_box": [x, y, w, h] 0-1 to blur a different spot, or null for none}
+  "hide_box": [x, y, w, h] 0-1 (or a list of them) to blur other spots, or null for none}
 """
 import csv
 import datetime as dt
@@ -242,7 +242,8 @@ def render(pick, sources, text, out, cfg, tmp):
     tx = (W - iw) // 2
     alpha = img[..., 3:4].astype(np.float32) / 255
     rgb = img[..., 2::-1].astype(np.float32) * alpha
-    hidden = pick.get("hide_box", cfg["v2_hide_box"])
+    hidden = pick.get("hide_box", cfg["v2_hide_box"]) or []
+    hidden = [hidden] if hidden and not isinstance(hidden[0], list) else hidden      # one box or several
     fps = sources[0][4]
     total = sum(b - a for a, b in pick["pieces"])
 
@@ -302,8 +303,8 @@ def render(pick, sources, text, out, cfg, tmp):
             buf = dec.stdout.read(sw * sh * 3)
             if len(buf) == sw * sh * 3:
                 frame = np.frombuffer(buf, np.uint8).reshape(sh, sw, 3)
-                if hidden:
-                    frame = hide(frame, hidden)
+                for box in hidden:
+                    frame = hide(frame, box)
             if frame is None:
                 raise SystemExit(f"No picture at {hms(a)}")
             canvas = np.zeros((H, W, 3), np.uint8)
