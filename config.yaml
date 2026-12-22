@@ -176,6 +176,7 @@ watch_wait_hours: 3        # if another watched streamer is still live, wait up 
 watch_focus: twitch:jasontheween   # ONLY clip this streamer. The others above are watched just in case he
                            # shows up on their stream while NOT streaming himself (then that stream is offered)
 watch_focus_names: [jason, ween, jasontheween]   # words in a VOD/clip title that mean he's on that stream
+watch_focus_min_titles: 2  # how many viewer-clip titles must name him (the stream's own title counts by itself)
 
 # --- Notifications ---
 timezone: America/New_York   # your time zone (e.g. America/Chicago, America/Los_Angeles)

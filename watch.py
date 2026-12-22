@@ -150,8 +150,10 @@ def focus_filter(ready, focus, focus_vod, focus_live, cfg, state):
             if fs < end and start < fe:
                 why = f"{focus} was streaming himself at the same time"
         hits = [t for t in st["titles"] if any(re.search(rf"\b{re.escape(n)}\b", t.lower()) for n in names)]
-        if not why and not hits:
-            why = f"{focus} doesn't seem to be on it (not named in the VOD or clip titles)"
+        # The VOD's own title is enough; a single clip title isn't (it has been wrong before).
+        need = cfg.get("watch_focus_min_titles", 2)
+        if not why and st["titles"][0] not in hits and len(hits) < need:
+            why = f"{focus} doesn't seem to be on it (named in {len(hits)} clip titles, need {need})"
         if why:
             print(f"SKIP     {vod[0]}  {entry}: {why}")
             state["done"].append(vod[0])
