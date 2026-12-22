@@ -2,7 +2,7 @@
 #  STYLE: v2 = close crops, one small line of text, 7-20 s (settings right below)
 #         classic = the old look (blur, white hook box, big captions; settings further down)
 # ============================================================
-style: classic      # what the automatic clipping uses. Switch to v2 once the test clip is approved
+style: v2           # used for every stream, including automatic clipping
 v2_prompt_file: prompt_v2.txt    # the rules for choosing moments and writing the text
 v2_min_score: 7                  # average of the 4 scores a moment needs to get made
 v2_clips_per_day: 3              # aim for this many; fewer if there aren't enough good ones

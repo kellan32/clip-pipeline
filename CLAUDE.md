@@ -10,9 +10,8 @@ pip install -q -r requirements.txt
 ffmpeg must be installed. No ANTHROPIC_API_KEY is needed: Claude (you) does the scoring in-session.
 
 ## Two styles (`style` in config.yaml)
-`classic` = steps 3-7 below. `v2` = the new look the user asked for (Dec 2026: close crops, one small line of text,
-7-20 s). **`style` stays `classic` until the user approves the first v2 test clip; then set it to `v2`** and use this
-for every stream, including the automatic ones:
+**`style: v2` is the approved default** (Dec 2026: close crops, one small line of text, 7-20 s). Use it for every
+stream, including the automatic ones. `classic` (steps 3-7 below) is only for when the user asks for the old look:
 1. Stage 1-3 as below (720p is fine for finding moments), plus `python3 candidates.py <id>` for loud moments and
    `candidates.py <id> <seconds> ...` for frame strips. Read the transcript too. Always look at frames before choosing.
 2. Follow `prompt_v2.txt`; write `work/<id>/picks.json` (format at the top of `stage5_v2.py`). Average score 7+,
@@ -83,8 +82,7 @@ The user wants **automatic clipping, no asking** (`watch_ask_first: false`) and 
   message, no push). Only if an ERROR repeats for several hours, tell them once.
 - `PICK <link> | <why>`: run `python3 watch.py --done` with EVERY `READY` link from that run, then START the full
   workflow above for the picked link right away (don't ask): first a short message (who streamed, how long, guest
-  stream or his own, time estimate), progress DINGs, the best 3–5 clips (stage5_cut.py) with
-  hook/title/caption/hashtags, and captioned versions (stage 6) alongside the raw clips. Push unless quiet hours.
+  stream or his own, time estimate), progress DINGs, then the v2 clips (see "Two styles") with their summary. Push unless quiet hours.
 If the session's container was replaced, reinstall first (`pip install -q -r requirements.txt`).
 To stop: remove streamers from `watch_streamers`, or ask Claude to turn off the scheduled task.
 
