@@ -18,7 +18,7 @@ stream, including the automatic ones. `classic` (steps 3-7 below) is only for wh
    aim for 3 a day (3-5 for a big event), fewer rather than filler, and tell the user when it's fewer.
 3. `python3 stage5_v2.py <id>` (`--plan` first). It downloads only the needed seconds in 1080p, follows the face,
    alternates text A (joke) / B (title) and writes `output/<date>/` (videos + `summary.txt`) and `output/clips.csv`.
-   No stage 6. `hide_box` blurs Jason's on-screen chat (it can show insults); check it fits the stream's layout.
+   No stage 6. `hide_box` blurs Jason's on-screen chat (it can show insults; boxes can be limited to certain seconds); check it fits the stream's layout.
 4. LOOK at `work/<id>/qc/` (start/middle/end) and check the words at both ends of each clip; fix and `--force`.
    Mention any time skipped between pieces. Send the videos plus the summary.
 5. The user fills in views etc. in clips.csv (never overwritten by reruns); `python3 results.py` compares them.
