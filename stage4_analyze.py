@@ -23,12 +23,18 @@ RESULT_SCHEMA = {
         "score": {"type": "integer"},
         "start_seconds": {"type": "number"},
         "end_seconds": {"type": "number"},
+        "peak_seconds": {"type": "number"},
+        "cut_out": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}},
         "reason": {"type": "string"},
         "hook_text": {"type": "string"},
+        "title": {"type": "string"},
+        "question": {"type": "string"},
+        "hashtags": {"type": "array", "items": {"type": "string"}},
+        "storyline": {"type": "string"},
         "caption": {"type": "string"},
     },
-    "required": ["clippable", "score", "start_seconds", "end_seconds",
-                 "reason", "hook_text", "caption"],
+    "required": ["clippable", "score", "start_seconds", "end_seconds", "peak_seconds", "cut_out",
+                 "reason", "hook_text", "title", "question", "hashtags", "storyline", "caption"],
     "additionalProperties": False,
 }
 
@@ -43,6 +49,9 @@ def build_moment_text(spike, transcript, chat, before, after, duration):
     lines += ["", "CHAT:"]
     msgs = [m for m in chat if lo <= m["t"] <= hi]
     lines += [f"[{m['t']:.0f}s] {m['user']}: {m['text']}" for m in msgs] or ["(no chat)"]
+    if spike.get("audio_peak"):
+        lines += ["", f"LOUDEST MOMENT: {spike['audio_peak']:.1f}s "
+                      f"({spike['audio_peak_db']} dB above the usual level)"]
     return "\n".join(lines), lo, hi
 
 

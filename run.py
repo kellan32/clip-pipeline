@@ -26,7 +26,8 @@ def main():
     stage("stage2_transcribe.py", vod_id)
     stage("stage3_spikes.py", vod_id)
     stage("stage4_analyze.py", vod_id)
-    stage("stage5_render.py", vod_id)
+    stage("stage5_cut.py", vod_id)
+    stage("stage6_caption.py", vod_id)
 
 
 if __name__ == "__main__":
